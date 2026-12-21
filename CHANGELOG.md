@@ -57,6 +57,10 @@ and the project adopts semantic versioning.
   The canvas is always white, whatever the VS Code theme.
 
 ### Fixed
+- **The model picker is in the order Claude Code gives.** Without a release date for each model (the Models API
+  is not reachable when the login lives in the Keychain), the list was in the order Cockpit first saw the models,
+  so a new one could land anywhere. It now follows the CLI's own list, as the official app does: the main models
+  first, then the older versions; models only the Models API knows follow, newest first.
 - **The newest Opus and Sonnet show their version in the model picker.** Claude Code offers Opus 5.6 and
   Sonnet 5.6 only through the `opus` and `sonnet` aliases, and the picker showed an alias as a bare "Opus",
   so 5.6 looked missing next to "Opus 5.5". An alias now shows the name the engine gives it.

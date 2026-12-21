@@ -1,7 +1,7 @@
 // Parser and picker rules of /v1/models. This is the ONLY source of the model list —
 // there is no curated list in the extension — so the shape and the ordering are pinned here.
 import { describe, it, expect } from 'vitest';
-import { parseModels, pickerIds } from '../src/cli/ModelDiscovery';
+import { orderedPickerIds, parseModels, pickerIds } from '../src/cli/ModelDiscovery';
 
 // Trimmed to the fields the picker consumes (the real payload also carries `capabilities`).
 const payload = {
@@ -63,6 +63,24 @@ describe('pickerIds', () => {
       'claude-opus-4-8[1m]',
       'claude-haiku-4-5-20251001',
     ]);
+  });
+
+  it('follows the CLI order first, then what only the Models API knows, newest first', () => {
+    const models = [
+      { id: 'claude-opus-4-8', createdAt: '2026-05-28', contextTokens: 1_000_000 },
+      { id: 'claude-opus-5-5' },
+      { id: 'opus', resolvedId: 'claude-opus-5-6' },
+      { id: 'claude-opus-5', createdAt: '2026-07-24' },
+      { id: 'sonnet' },
+    ];
+    expect(orderedPickerIds(models, ['opus', 'claude-opus-5-5', 'sonnet', 'claude-opus-4-8'])).toEqual([
+      'opus',
+      'claude-opus-5-5',
+      'sonnet',
+      'claude-opus-4-8[1m]',
+      'claude-opus-5',
+    ]);
+    expect(orderedPickerIds(models)).toEqual(pickerIds(models));
   });
 
   it('sem created_at, mantém a ordem em que a API devolveu', () => {

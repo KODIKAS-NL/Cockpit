@@ -26,7 +26,7 @@ import { CacheKeeper } from '../cli/CacheKeeper';
 import {
   discoverModels,
   resolveCreds,
-  pickerIds,
+  orderedPickerIds,
   ONE_M,
   type DiscoveredModel,
 } from '../cli/ModelDiscovery';
@@ -243,6 +243,7 @@ export abstract class CockpitCore {
     sweepFeedbackImages(this.workspaceCwd(), Date.now(), this.planFolder());
     this.sweepUploads();
     this.observedDefaultModel = this.memory.get<string>('defaultModel');
+    this.cliModelOrder = this.memory.get<string[]>('modelOrder', []) ?? [];
     this.restoreDiscovery();
     setInternalModel(this.cfg().get<string>('internalModel', '')); // model of the internal calls
     // Account-bound extras only exist for the Claude engine; running them
@@ -727,8 +728,16 @@ export abstract class CockpitCore {
    * the /v1/models route does, so the picker is complete for every account that can run the CLI.
    * Entries from /v1/models, when they exist, keep their richer metadata (context size, date).
    */
+  /** The CLI's own model order (its handshake list), kept across restarts. */
+  protected cliModelOrder: string[] = [];
+
   protected onCliModels(models: DiscoveredModel[]): void {
-    let changed = false;
+    const order = models.map((m) => m.id);
+    let changed = order.join('\n') !== this.cliModelOrder.join('\n');
+    if (changed) {
+      this.cliModelOrder = order;
+      void this.memory.update('modelOrder', order);
+    }
     for (const m of models) {
       const known = this.discoveredModels.get(m.id);
       if (known && known.displayName === m.displayName && known.resolvedId === m.resolvedId) continue;
@@ -2364,7 +2373,7 @@ export abstract class CockpitCore {
   protected sendConfig(): void {
     // The picker: 'default' (no --model flag) plus the account's catalogue, straight from
     // discovery. Nothing is hardcoded — see the header comment.
-    const models = dedupe(['default', ...pickerIds([...this.discoveredModels.values()])]);
+    const models = dedupe(['default', ...orderedPickerIds([...this.discoveredModels.values()], this.cliModelOrder)]);
     // The tab's current model may be an id the catalogue doesn't offer (a pinned bare id, a
     // custom one): it still needs a label/context, hence it goes into the meta too.
     const defaultModel = this.defaults.model ?? this.observedDefaultModel;

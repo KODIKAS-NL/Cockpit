@@ -65,10 +65,21 @@ export function parseModels(json: unknown): DiscoveredModel[] {
  * isn't the default, and it is accepted as a no-op on the natively-1M ones (verified on
  * 2.1.220) — so the rule is derived from the data, with no per-model table.
  */
-export function pickerIds(models: DiscoveredModel[]): string[] {
-  return [...models]
-    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
-    .map((m) => (m.contextTokens && m.contextTokens >= ONE_M ? `${m.id}[1m]` : m.id));
+export function pickerIds(models: DiscoveredModel[], byDate = true): string[] {
+  const list = byDate ? [...models].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')) : models;
+  return list.map((m) => (m.contextTokens && m.contextTokens >= ONE_M ? `${m.id}[1m]` : m.id));
+}
+
+/**
+ * The picker's order. `cliOrder` is the list the CLI gives in its handshake, in its own order
+ * (the main models, then older versions), the one the official app shows: those come first.
+ * Models only the Models API knows follow, newest first.
+ */
+export function orderedPickerIds(models: DiscoveredModel[], cliOrder: string[] = []): string[] {
+  const rank = new Map(cliOrder.map((id, i) => [id, i]));
+  const listed = models.filter((m) => rank.has(m.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+  const rest = models.filter((m) => !rank.has(m.id));
+  return [...pickerIds(listed, false), ...pickerIds(rest)];
 }
 
 /** Returns the models the credential can access, or [] on failure. */
