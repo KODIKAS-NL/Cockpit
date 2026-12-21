@@ -628,6 +628,28 @@ describe('cockpit-daemon', () => {
     expect(gone.sessionId).toBe(s.session.id);
   });
 
+  it('says when the CLI was updated under a running process, until it restarts', async () => {
+    const claude = path.join(dir, 'claude');
+    fs.symlinkSync(process.execPath, claude);
+    const a = await peer('A');
+    const s = await a.open(project, { ...spec({ args: ['--resume', 'sess-12'] }), claudePath: claude });
+    expect((await a.list(project))[0].cliOutdated).toBeUndefined();
+
+    // The native installer points its symlink at the new version.
+    const next = path.join(dir, 'claude-next');
+    fs.writeFileSync(next, `#!/bin/sh\nexec "${process.execPath}" "$@"\n`, { mode: 0o755 });
+    fs.unlinkSync(claude);
+    expect((await a.list(project))[0].cliOutdated).toBeUndefined(); // halfway: unknown, not outdated
+    fs.symlinkSync(next, claude);
+    expect((await a.list(project))[0].cliOutdated).toBe(true);
+
+    a.write({ op: 'stop', sessionId: s.session.id });
+    await a.wait((m) => m.type === 'exit');
+    a.user(s.session.id, 'again');
+    await a.wait((m) => m.type === 'event' && (m as any).event.type === 'result');
+    expect((await a.list(project))[0].cliOutdated).toBeUndefined();
+  });
+
   it('replaces a stale socket file and refuses to run twice', async () => {
     const second = new Daemon({ socketPath: sock });
     await expect(second.start()).rejects.toThrow('already listening');

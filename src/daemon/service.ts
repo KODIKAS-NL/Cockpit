@@ -128,8 +128,67 @@ export function installLaunchAgent(opts: InstallOptions): InstallResult {
   return { ok: true, message: `cockpit-daemon installed (${node} ${script})` };
 }
 
+/** The pid launchd runs the agent with, or undefined when it is not running there. */
+function launchAgentPid(): number | undefined {
+  if (!launchAgentInstalled()) return undefined;
+  const res = spawnSync('launchctl', ['print', `gui/${process.getuid?.() ?? ''}/${SERVICE_LABEL}`], { encoding: 'utf8' });
+  const m = res.status === 0 ? /^\s*pid = (\d+)/m.exec(res.stdout) : null;
+  return m ? Number(m[1]) : undefined;
+}
+
+export interface RestartOptions {
+  socketPath: string;
+  /** Starts a daemon when nothing else brings it back. */
+  startFallback: () => void;
+  /** How long whoever runs the daemon (the menu bar app, systemd) gets to start it again. */
+  supervisorMs?: number;
+  /** How long a new daemon gets to answer after that. */
+  startMs?: number;
+}
+
+/**
+ * Restarts the daemon, whoever runs it. The launchd agent is restarted by launchd. Any other
+ * daemon gets a SIGTERM: the menu bar app (or systemd) starts it again by itself, and when
+ * nothing does, `startFallback` runs — the caller may be on another device, with no way to
+ * press Start on this machine. Resolves once the new daemon answers.
+ */
+export async function restartDaemon(opts: RestartOptions): Promise<InstallResult> {
+  const oldPid = await probeDaemon(opts.socketPath);
+  const startMs = opts.startMs ?? 10_000;
+  if (launchAgentInstalled() && (oldPid === undefined || launchAgentPid() === oldPid)) {
+    const r = restartLaunchAgent();
+    if (!r.ok) return r;
+    const pid = await waitForNewDaemon(opts.socketPath, oldPid, startMs);
+    return pid ? { ok: true, message: `cockpit-daemon restarted (pid ${pid})` } : { ok: false, message: 'it does not answer after the restart' };
+  }
+  if (oldPid === undefined) return { ok: false, message: 'it is not running' };
+  try {
+    process.kill(oldPid, 'SIGTERM');
+  } catch (e) {
+    return { ok: false, message: String(e) };
+  }
+  let pid = await waitForNewDaemon(opts.socketPath, oldPid, opts.supervisorMs ?? 12_000);
+  if (pid === undefined) {
+    // Still the old one: starting a second would only fail on the socket.
+    if ((await probeDaemon(opts.socketPath)) === oldPid) return { ok: false, message: `pid ${oldPid} did not stop` };
+    opts.startFallback();
+    pid = await waitForNewDaemon(opts.socketPath, oldPid, startMs);
+  }
+  return pid ? { ok: true, message: `cockpit-daemon restarted (pid ${pid})` } : { ok: false, message: 'it stopped, but did not start again' };
+}
+
+async function waitForNewDaemon(socketPath: string, oldPid: number | undefined, ms: number): Promise<number | undefined> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const pid = await probeDaemon(socketPath, 1000);
+    if (pid !== undefined && pid !== oldPid) return pid;
+    if (Date.now() >= end) return undefined;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
 /** Restarts the launchd agent (macOS), killing every CLI it runs. */
-export function restartLaunchAgent(): InstallResult {
+function restartLaunchAgent(): InstallResult {
   if (process.platform !== 'darwin') return { ok: false, message: 'launchd is only available on macOS' };
   const res = spawnSync('launchctl', ['kickstart', '-k', `gui/${process.getuid?.() ?? ''}/${SERVICE_LABEL}`], {
     encoding: 'utf8',
@@ -230,7 +289,7 @@ export function probeDaemon(socketPath: string, timeoutMs = 1500): Promise<numbe
  * Starts the daemon as a detached process that outlives this window (not a reboot).
  * `node` may be the editor's own runtime: ELECTRON_RUN_AS_NODE makes Electron act as Node.
  */
-export function startDetached(opts: { node: string; script: string; socketPath: string; idleStopHours: number }): void {
+export function startDetached(opts: { node: string; script: string; socketPath: string; idleStopHours: number; pathEnv?: string }): void {
   fs.mkdirSync(daemonHome(), { recursive: true, mode: 0o700 });
   const out = fs.openSync(daemonLogPath(), 'a');
   const args = [opts.script, '--socket', opts.socketPath];
@@ -238,7 +297,7 @@ export function startDetached(opts: { node: string; script: string; socketPath: 
   const child = spawn(opts.node, args, {
     detached: true,
     stdio: ['ignore', out, out],
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    env: { ...process.env, ...(opts.pathEnv ? { PATH: opts.pathEnv } : {}), ELECTRON_RUN_AS_NODE: '1' },
   });
   child.unref();
 }

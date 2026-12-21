@@ -6142,7 +6142,30 @@ body {
 .hub-daemon.off .hub-daemon-dot {
   background: var(--vscode-charts-red, #f85149);
 }
-
+.hub-daemon-restart {
+  padding: 0 3px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.hub-daemon-restart:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--vscode-foreground);
+}
+/* The CLI was updated, running conversations still use the old one. */
+.hub-cli-stale {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
 
 /* Side bar chat: the strip of conversations above the chat. */
 .tabstrip {

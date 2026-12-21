@@ -618,6 +618,7 @@ export function App({ view, sessionId }: { view: 'chat' | 'hub' | 'sidebar'; ses
           cliVersion={state.cli.version}
           daemon={state.daemon}
           onDaemonInstall={() => send({ kind: 'daemonInstall' })}
+          onDaemonRestart={() => send({ kind: 'daemonRestart' })}
           cliLatest={state.cli.latest}
           stats={tab?.stats}
           limits={state.limits}

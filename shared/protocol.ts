@@ -478,8 +478,11 @@ export type HostToWebview = HostMsg & { tab?: string };
 
 type HostMsg =
   | { kind: 'ready'; locale: string }
-  /** Daemon mode: whether it is on, and whether the daemon answers on its socket. */
-  | { kind: 'daemonStatus'; enabled: boolean; connected: boolean; pid?: number }
+  /**
+   * Daemon mode: whether it is on, and whether the daemon answers on its socket. `outdated`:
+   * conversations of this folder still running the CLI from before an update.
+   */
+  | { kind: 'daemonStatus'; enabled: boolean; connected: boolean; pid?: number; outdated?: number }
   /** Account limit windows for the dashboard's bars. Only sent with real percentages (`live`); `ageMs` marks a reused reading. */
   | { kind: 'accountLimits'; live: boolean; fiveHour?: UsageBucket; sevenDay?: UsageBucket; weeklyScoped?: ScopedBucket[] }
   | { kind: 'tabs'; tabs: TabInfo[]; activeTab: string; chatTab?: string }
@@ -746,6 +749,7 @@ export type WebviewToHost =
   | { kind: 'setAutoCompact'; value: string }
   | { kind: 'installCli' }
   | { kind: 'daemonInstall' }
+  | { kind: 'daemonRestart' }
   | { kind: 'updateCli' }
   | { kind: 'recheckCli' }
   | { kind: 'loginCli' }

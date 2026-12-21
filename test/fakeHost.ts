@@ -108,4 +108,8 @@ export class FakeHost implements EditorHost {
   }
   openSettings(): void {}
   installDaemon(): void {}
+  daemonRestarts = 0;
+  restartDaemon(): void {
+    this.daemonRestarts++;
+  }
 }

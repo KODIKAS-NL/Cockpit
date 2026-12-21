@@ -7,6 +7,14 @@ and the project adopts semantic versioning.
 ## [Unreleased]
 
 ### Added
+- **Restart the daemon from the editor, whoever runs it.** The dashboard has a ↻ next to the daemon status,
+  and **Cockpit Daemon: Restart daemon** no longer needs the launchd agent: it also restarts the daemon of
+  the menu bar app, or a detached one, on the machine that holds the code. If nothing brings it back, Cockpit
+  starts it itself, so a restart from another device does not leave you without one. It asks first when a
+  conversation has a turn, a question or a background task open.
+- **A hint when Claude Code was updated under running conversations.** A running process keeps the version it
+  started with, so new models were missing from the picker with nothing to say why. The dashboard now says how
+  many conversations are still on the previous version, with a button to restart. Needs the updated daemon.
 - **The plan folder is a setting, and the copy can be dropped.** `cockpitDaemon.planFolder` (default
   `Planing`) says where a plan-mode plan is written and opened from — any folder of the workspace, so you
   can rename it or keep plans out of the way. Empty: no copy is made at all and the card links to the
@@ -49,6 +57,12 @@ and the project adopts semantic versioning.
   The canvas is always white, whatever the VS Code theme.
 
 ### Fixed
+- **Prices of Opus 5.6 and Sonnet 5.6.** Cost estimates used the older family prices for them. The cache-read
+  price of Sonnet 5.5 is corrected too ($0.10 per million tokens, not $0.20).
+- **A revised plan is not shown as the old one.** A plan the agent revises keeps its path, and a Markdown
+  preview already open on that file kept rendering the previous version (the editor and the file itself were
+  right; the preview follows the editor's document, and the engine's own plan file is not even inside the
+  workspace, so nothing watches it). Opening a plan now asks the built-in preview to refresh.
 - **A background task's notice is one line again.** The engine's summary quotes the whole command, so a
   long one (a heredoc, a chain of greps) filled the screen with a wall of grey text. The line is now
   clipped with an ellipsis — hover shows all of it, and a click opens it in place.

@@ -36,6 +36,10 @@ export interface DaemonSessionInfo {
   remote?: { on: boolean; url?: string };
   /** The conversation's auto-compact: 'auto' | 'off' | window in tokens. Kept by the daemon. */
   autoCompact?: string;
+  /** The CLI was updated after this process started: it runs the old version until it restarts. */
+  cliOutdated?: boolean;
+  /** Background tasks running in the process (a restart ends them). */
+  backgroundTasks?: number;
 }
 
 /**

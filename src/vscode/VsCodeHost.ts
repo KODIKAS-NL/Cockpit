@@ -105,11 +105,32 @@ export class VsCodeHost implements EditorHost {
 
   openQuietly(absPath: string): void {
     const uri = vscode.Uri.file(absPath);
-    if (hasMarkdownAssociation()) {
-      void vscode.commands.executeCommand('vscode.open', uri, { preview: true, preserveFocus: true });
-    } else {
-      void vscode.window.showTextDocument(uri, { preview: true, preserveFocus: true });
-    }
+    const opened = hasMarkdownAssociation()
+      ? vscode.commands.executeCommand('vscode.open', uri, { preview: true, preserveFocus: true })
+      : vscode.window.showTextDocument(uri, { preview: true, preserveFocus: true });
+    void Promise.resolve(opened).then(
+      () => this.refreshMarkdownPreview(absPath),
+      () => this.refreshMarkdownPreview(absPath),
+    );
+  }
+
+  /**
+   * A revised plan keeps its path, and a Markdown preview already showing that file keeps the old
+   * render: the preview follows the editor's document, not a write made behind its back — and the
+   * engine's own plan file is not even inside the workspace, so nothing watches it. Asking the
+   * built-in preview to refresh costs nothing when no preview is open.
+   *
+   * Twice: the first refresh can land before VS Code has noticed the file changed, and then it
+   * re-renders the old text.
+   */
+  private refreshMarkdownPreview(absPath: string): void {
+    if (!/\.(md|markdown)$/i.test(absPath)) return;
+    const refresh = () => void Promise.resolve(vscode.commands.executeCommand('markdown.preview.refresh')).then(
+      undefined,
+      () => {}, // no built-in Markdown preview in this editor build
+    );
+    refresh();
+    setTimeout(refresh, 400);
   }
 
   async previewFile(absPath: string): Promise<void> {
@@ -233,6 +254,10 @@ export class VsCodeHost implements EditorHost {
 
   installDaemon(): void {
     void vscode.commands.executeCommand('cockpitDaemon.daemon.install');
+  }
+
+  restartDaemon(): void {
+    void vscode.commands.executeCommand('cockpitDaemon.daemon.restart');
   }
 }
 

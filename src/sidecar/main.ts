@@ -55,6 +55,7 @@ export function start(argv: string[], input = process.stdin, output = process.st
     core.bind(rpc);
     const commands = new HostCommands(host, core, store, extensionPath);
     host.installDaemonHandler = () => void commands.installDaemon();
+    host.restartDaemonHandler = () => void commands.restartDaemon();
 
     const pads = new ScratchpadHub({
       storageDir: daemonHome(),

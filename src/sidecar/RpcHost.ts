@@ -27,6 +27,7 @@ export class RpcHost implements EditorHost {
   private progressSeq = 0;
   /** Set by the entry point once the command layer exists. */
   installDaemonHandler: () => void = () => undefined;
+  restartDaemonHandler: () => void = () => undefined;
   settingsFile: () => string = () => '';
 
   constructor(private readonly rpc: RpcPeer) {
@@ -148,6 +149,9 @@ export class RpcHost implements EditorHost {
   }
   installDaemon(): void {
     this.installDaemonHandler();
+  }
+  restartDaemon(): void {
+    this.restartDaemonHandler();
   }
 }
 

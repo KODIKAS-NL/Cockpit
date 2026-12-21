@@ -13,7 +13,8 @@ import {
   installLaunchAgent,
   launchAgentInstalled,
   probeDaemon,
-  restartLaunchAgent,
+  loginShellEnv,
+  restartDaemon,
   startDetached,
   stopDaemon,
   uninstallDaemon,
@@ -70,17 +71,55 @@ export class HostCommands {
     void this.host.notify('info', t('cockpit-daemon is running. Claude keeps running when this window closes.'));
   }
 
-  restartDaemon(): void {
-    if (!launchAgentInstalled()) {
-      void this.host.notify('warning', t('cockpit-daemon is not installed as a service. Run "Install daemon" first.'));
-      return;
+  private restarting = false;
+
+  /**
+   * Restarts the daemon on the machine that holds the code, whoever runs it (the menu bar app,
+   * launchd, a detached process). Asks first when that would cut work in any conversation.
+   */
+  async restartDaemon(): Promise<void> {
+    if (this.restarting) return;
+    this.restarting = true;
+    try {
+      const socketPath = this.core.daemonSocketPath();
+      if (!launchAgentInstalled() && (await probeDaemon(socketPath)) === undefined) {
+        void this.host.notify('warning', t('cockpit-daemon is not running. Start the Cockpit Daemon app, or run "Install daemon".'));
+        return;
+      }
+      const working = await this.core.workingDaemonSessions();
+      if (working > 0) {
+        const ok = await this.host.confirm(
+          t('Restart cockpit-daemon?'),
+          t(
+            'Conversations with work in progress, in any window or on the phone: {0}. Their running turns and background tasks end and are not resumed. The conversations stay and continue on the next message.',
+            String(working),
+          ),
+          t('Restart'),
+        );
+        if (!ok) return;
+      }
+      this.host.statusMessage(t('Restarting cockpit-daemon…'), 5000);
+      const r = await restartDaemon({ socketPath, startFallback: () => this.startDaemonDetached(socketPath) });
+      log(`[daemon] restart: ${r.message}`);
+      await this.core.onDaemonRestarted();
+      if (r.ok) {
+        void this.host.notify('info', t('cockpit-daemon restarted. Conversations resume on the next message.'));
+      } else {
+        void this.host.notify('error', t('Could not restart cockpit-daemon: {0}', r.message));
+      }
+    } finally {
+      this.restarting = false;
     }
-    const r = restartLaunchAgent();
-    if (r.ok) {
-      void this.host.notify('info', t('cockpit-daemon restarted. Running turns were stopped; conversations resume on the next message.'));
-    } else {
-      void this.host.notify('error', t('Could not restart cockpit-daemon: {0}', r.message));
-    }
+  }
+
+  /** The bundled daemon as a detached process, with the PATH `claude` is found by. */
+  private startDaemonDetached(socketPath: string): void {
+    const script = path.join(this.extensionPath, 'dist', 'daemon.js');
+    if (!fs.existsSync(script)) return;
+    const env = process.platform === 'win32' ? {} : loginShellEnv();
+    const idleStopHours = settings().get<number>('daemon.idleStopHours', 0) ?? 0;
+    log('[daemon] nothing started it again: starting a detached one');
+    startDetached({ node: env.node ?? this.nodePath, script, socketPath, idleStopHours, pathEnv: env.path });
   }
 
   async stopDaemon(): Promise<void> {

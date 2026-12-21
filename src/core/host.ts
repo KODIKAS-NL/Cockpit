@@ -121,4 +121,5 @@ export interface EditorHost {
   // --- Things the core asks the host to do, by name ---
   openSettings(): void;
   installDaemon(): void;
+  restartDaemon(): void;
 }

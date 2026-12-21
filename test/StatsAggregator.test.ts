@@ -49,11 +49,13 @@ describe('StatsAggregator — consolidação de turno', () => {
 describe('StatsAggregator — tabela de preços', () => {
   const million = { input_tokens: 1_000_000, output_tokens: 1_000_000, cache_creation_input_tokens: 1_000_000, cache_read_input_tokens: 1_000_000 };
 
-  it('Opus 5.5 e Sonnet 5.5 têm preço próprio, não o da família (CLI 2.1.280/2.1.284)', () => {
-    // opus-5-5: 4 + 20 + 5 + 0.2; sonnet-5-5: 2 + 10 + 2.5 + 0.2.
+  it('Opus and Sonnet 5.5/5.6 have their own price, not that of the family', () => {
+    // opus-5-5: 4 + 20 + 5 + 0.2; sonnet-5-5: 2 + 10 + 2.5 + 0.1. The 5.6 pair costs the same.
     expect(estimateCost(million, 'claude-opus-5-5')).toBeCloseTo(29.2, 6);
     expect(estimateCost(million, 'claude-opus-5-5[1m]')).toBeCloseTo(29.2, 6);
-    expect(estimateCost(million, 'claude-sonnet-5-5')).toBeCloseTo(14.7, 6);
+    expect(estimateCost(million, 'claude-sonnet-5-5')).toBeCloseTo(14.6, 6);
+    expect(estimateCost(million, 'claude-opus-5-6')).toBeCloseTo(29.2, 6);
+    expect(estimateCost(million, 'claude-sonnet-5-6')).toBeCloseTo(14.6, 6);
   });
 
   it('as outras versões continuam no preço da família', () => {

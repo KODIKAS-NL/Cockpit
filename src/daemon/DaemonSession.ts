@@ -14,6 +14,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { binaryFingerprint } from './cliBinary';
 import { StreamParser } from '../cli/StreamParser';
 import { readSessionTitle } from '../session/SessionStore';
 import { killGroup } from '../util/killTree';
@@ -111,6 +112,8 @@ export class DaemonSession {
   private disposed = false;
   private restartTimer?: ReturnType<typeof setTimeout>;
   private startedAt = 0;
+  /** The CLI binary the running process was started from (see binaryFingerprint). */
+  private startedBinary?: string;
   private quickFailures = 0;
   /** A setting the CLI only reads at start changed mid-turn: restart once the turn is over. */
   private restartWhenIdle = false;
@@ -205,7 +208,20 @@ export class DaemonSession {
       createdAt: this.createdAt,
       remote: this.remoteOn ? { on: true, url: this.remoteUrl } : undefined,
       autoCompact: this.autoCompact,
+      cliOutdated: this.cliOutdated() || undefined,
+      backgroundTasks: this.bgTasks.length || undefined,
     };
+  }
+
+  /** The CLI on disk is no longer the one this process was started from. */
+  private cliOutdated(): boolean {
+    if (!this.proc || !this.startedBinary) return false;
+    const now = this.currentBinary();
+    return now !== undefined && now !== this.startedBinary;
+  }
+
+  private currentBinary(): string | undefined {
+    return binaryFingerprint(this.spec.claudePath, this.spec.env?.PATH ?? process.env.PATH);
   }
 
   persisted(): PersistedSession {
@@ -252,6 +268,7 @@ export class DaemonSession {
     this.restartWhenIdle = false;
     this.clearRestartTimer();
     this.startedAt = Date.now();
+    this.startedBinary = this.currentBinary();
     const proc = spawn(this.spec.claudePath, args, {
       cwd: this.cwd,
       env: this.processEnv(),

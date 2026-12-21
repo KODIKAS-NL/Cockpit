@@ -61,7 +61,7 @@ export interface UiState {
   /** The conversation the side bar chat shows (from the host's `tabs` message). */
   chatTab?: string;
   /** Daemon mode status from the host (absent until the first report). */
-  daemon?: { enabled: boolean; connected: boolean; pid?: number };
+  daemon?: { enabled: boolean; connected: boolean; pid?: number; outdated?: number };
   limits?: { live: boolean; fiveHour?: UsageBucket; sevenDay?: UsageBucket; weeklyScoped?: ScopedBucket[] };
   cli: {
     available: boolean;
@@ -208,7 +208,7 @@ export function reducer(state: UiState, action: Action): UiState {
     case 'config':
       return { ...state, config: msg.config };
     case 'daemonStatus':
-      return { ...state, daemon: { enabled: msg.enabled, connected: msg.connected, pid: msg.pid } };
+      return { ...state, daemon: { enabled: msg.enabled, connected: msg.connected, pid: msg.pid, outdated: msg.outdated } };
     case 'accountLimits':
       return { ...state, limits: { live: msg.live, fiveHour: msg.fiveHour, sevenDay: msg.sevenDay, weeklyScoped: msg.weeklyScoped } };
     case 'cliStatus':

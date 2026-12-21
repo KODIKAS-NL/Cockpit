@@ -523,7 +523,34 @@ export abstract class CockpitCore {
       log(`[daemon] list failed: ${String(e)}`);
       this.daemonSessions = [];
     }
+    const outdated = this.daemonSessions.filter((d) => d.cliOutdated).length;
+    // The CLI was updated under this window: the version it shows is the old one too.
+    if (outdated > 0 && this.outdatedSessions === 0) this.reportCliStatus();
+    this.outdatedSessions = outdated;
     return this.daemonSessions;
+  }
+
+  /** Conversations of this folder that still run the CLI from before an update. */
+  private outdatedSessions = 0;
+
+  /** Conversations, in every folder, whose work a daemon restart would cut. */
+  async workingDaemonSessions(): Promise<number> {
+    try {
+      const all = await this.daemonClient().list();
+      return all.filter((d) => d.state === 'busy' || d.pendingPrompts > 0 || (d.backgroundTasks ?? 0) > 0).length;
+    } catch (e) {
+      log(`[daemon] list failed: ${String(e)}`);
+      return 0;
+    }
+  }
+
+  /** After a daemon restart: refreshes what this window shows, and attaches the active tab again. */
+  async onDaemonRestarted(): Promise<void> {
+    this.outdatedSessions = 0;
+    await this.reportDaemonStatus();
+    if (!this.daemonConnected) return;
+    this.sessions.get(this.activeTab)?.reattach();
+    await this.sendSessionsLive();
   }
 
   /** Ends the active tab's process in the daemon (the conversation stays on disk). */
@@ -780,7 +807,13 @@ export abstract class CockpitCore {
     }
     const pid = await probeDaemon(this.daemonSocketPath(), 1000);
     this.daemonConnected = pid !== undefined;
-    this.post({ kind: 'daemonStatus', enabled: true, connected: pid !== undefined, pid });
+    this.post({
+      kind: 'daemonStatus',
+      enabled: true,
+      connected: pid !== undefined,
+      pid,
+      outdated: pid !== undefined ? this.outdatedSessions : 0,
+    });
   }
 
   protected daemonStatusTimer?: ReturnType<typeof setInterval>;
@@ -2946,6 +2979,9 @@ export abstract class CockpitCore {
         break;
       case 'daemonInstall':
         this.host.installDaemon();
+        break;
+      case 'daemonRestart':
+        this.host.restartDaemon();
         break;
       case 'updateCli':
         this.updateCli();

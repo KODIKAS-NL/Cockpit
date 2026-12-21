@@ -140,7 +140,7 @@ turn as running, because the other device's message was echoed to it (`remote_us
 | Open another conversation in the same tab | The previous one keeps running. |
 | Change model, effort, permission mode or agents | Process ends; on the next message it restarts with the new flags, same conversation (`--resume`). |
 | **Cockpit Daemon: Stop this session's process in the daemon** | Process ends; the conversation stays on disk and resumes on the next message. |
-| **Cockpit Daemon: Restart daemon** | Every process ends; running turns are lost; conversations resume on the next message. |
+| **Cockpit Daemon: Restart daemon**, or ↻ next to the daemon status in the dashboard | Every process ends; running turns are lost (you are asked first when there are any); conversations resume on the next message. Works for the app, the launchd agent and a detached daemon. |
 
 ## Starting and managing the daemon
 
@@ -322,6 +322,7 @@ knows the session id, so a restart always continues the same transcript.
 | "This session is busy…" | A turn started on another device is still running. Wait for it, or interrupt it (interrupt always goes through). |
 | A conversation shows "in progress" but nothing is running | An older daemon could stay busy after a background task finished with no turn following. Current builds clear it after 20 seconds; rebuild and reinstall the daemon app, or restart the daemon, then reload the window. |
 | After a daemon restart the first message takes a while | The CLI is being restarted with `--resume`; this is a normal cold start. |
+| A new model is missing from the picker after `claude update` | Running processes keep the version they started with. The dashboard says so; restart the daemon. |
 | Two windows show slightly different usage numbers | Each window counts usage for the turns it saw; the transcript remains the source of truth. |
 
 ## Code map
@@ -332,6 +333,7 @@ knows the session id, so a restart always continues the same transcript.
 | `src/daemon/Daemon.ts` | Socket server, session registry, folder matching, persistence, idle stop. |
 | `src/daemon/DaemonSession.ts` | One CLI process: handshake cache, prompt arbitration, busy refusal, catch-up snapshot, `@file:` arguments. |
 | `src/daemon/DaemonClient.ts` | The window's connection (one per extension host, shared by all tabs). |
+| `src/daemon/cliBinary.ts` | Tells whether the CLI on disk changed since a process started. |
 | `src/daemon/paths.ts` | Socket location and folder normalization, shared by both sides. |
 | `src/daemon/service.ts` | launchd install/restart, detached start on other platforms, probe for a running daemon. |
 | `mac/CockpitDaemon/` | The macOS menu bar app that can run the daemon instead of launchd. |

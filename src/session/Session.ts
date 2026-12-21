@@ -659,6 +659,11 @@ export class Session {
     this.resetBgTasks();
   }
 
+  /** The daemon came back: attaches again, which starts the process and refreshes the model list. */
+  reattach(): void {
+    if (this.isPersistent()) this.cli?.start();
+  }
+
   /** True when the process outlives this window (the daemon's). */
   isPersistent(): boolean {
     return !!this.cli?.persistent;

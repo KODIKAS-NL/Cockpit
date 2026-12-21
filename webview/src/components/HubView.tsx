@@ -27,8 +27,9 @@ interface Props {
   cliMissing: boolean;
   cockpitVersion?: string;
   cliVersion?: string;
-  daemon?: { enabled: boolean; connected: boolean; pid?: number };
+  daemon?: { enabled: boolean; connected: boolean; pid?: number; outdated?: number };
   onDaemonInstall: () => void;
+  onDaemonRestart: () => void;
   cliLatest?: string;
   stats?: StatsSnapshot;
   limits?: { live: boolean; fiveHour?: UsageBucket; sevenDay?: UsageBucket; weeklyScoped?: ScopedBucket[] };
@@ -68,6 +69,7 @@ export function HubView({
   cliVersion,
   daemon,
   onDaemonInstall,
+  onDaemonRestart,
   cliLatest,
   stats,
   limits,
@@ -144,6 +146,13 @@ export function HubView({
                   {daemon.connected ? t('daemon.connected') : t('daemon.disconnected')}
                 </span>
               </Tooltip>
+              {daemon.connected && (
+                <Tooltip text={t('daemon.restart.tip')}>
+                  <button type="button" className="hub-daemon-restart" aria-label={t('daemon.restart')} onClick={onDaemonRestart}>
+                    ↻
+                  </button>
+                </Tooltip>
+              )}
               {!daemon.connected && (
                 <button type="button" className="hub-update install" onClick={onDaemonInstall}>
                   {t('daemon.install')}
@@ -191,6 +200,14 @@ export function HubView({
             </Tooltip>
           )}
         </div>
+        {daemon?.enabled && daemon.connected && (daemon.outdated ?? 0) > 0 && (
+          <div className="hub-cli-stale" role="status">
+            <span>{t('daemon.cliUpdated', daemon.outdated ?? 0)}</span>
+            <button type="button" className="hub-update" onClick={onDaemonRestart}>
+              ↻ {t('daemon.restart')}
+            </button>
+          </div>
+        )}
       </header>
 
       {/* Barra de botões */}
