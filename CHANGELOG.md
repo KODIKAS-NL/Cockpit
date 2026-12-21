@@ -57,6 +57,9 @@ and the project adopts semantic versioning.
   The canvas is always white, whatever the VS Code theme.
 
 ### Fixed
+- **The newest Opus and Sonnet show their version in the model picker.** Claude Code offers Opus 5.6 and
+  Sonnet 5.6 only through the `opus` and `sonnet` aliases, and the picker showed an alias as a bare "Opus",
+  so 5.6 looked missing next to "Opus 5.5". An alias now shows the name the engine gives it.
 - **Prices of Opus 5.6 and Sonnet 5.6.** Cost estimates used the older family prices for them. The cache-read
   price of Sonnet 5.5 is corrected too ($0.10 per million tokens, not $0.20).
 - **A revised plan is not shown as the old one.** A plan the agent revises keeps its path, and a Markdown

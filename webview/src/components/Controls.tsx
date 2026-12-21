@@ -405,8 +405,9 @@ export function modelLabel(
       ? `${t('model.default')} (${named(defaultForParen)})`
       : t('model.default');
   }
-  // alias puro (opus/sonnet/haiku/...) -> capitaliza ("Opus")
-  if (/^(opus|sonnet|haiku|fable|mythos)$/i.test(m)) {
+  // A bare alias (opus/sonnet/...) moves to each new model: the engine's own label says which
+  // one ("Opus 5.6"). Only without it is the alias capitalized ("Opus").
+  if (/^(opus|sonnet|haiku|fable|mythos)$/i.test(m) && !meta?.[m]?.label) {
     return m[0].toUpperCase() + m.slice(1).toLowerCase();
   }
   return named(m);
