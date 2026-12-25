@@ -153,6 +153,7 @@ export class RpcHost implements EditorHost {
   restartDaemon(): void {
     this.restartDaemonHandler();
   }
+  manageTrust(): void {}
 }
 
 /** The plugin keeps secrets in the IDE's password safe. */

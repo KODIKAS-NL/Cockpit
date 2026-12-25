@@ -56,6 +56,15 @@ and the project adopts semantic versioning.
   **From clipboard** and **Latest chat image** place a screenshot on the board (only when pressed).
   The canvas is always white, whatever the VS Code theme.
 
+### Changed
+- **Untrusted folders open in Restricted Mode.** Until you trust the folder, Cockpit starts nothing there: no
+  Claude, no version or login checks, no daemon session. The chat and the dashboard say so, with a button that
+  opens VS Code's trust page, and everything starts as soon as you trust it.
+- **Program paths are user settings only.** `claudePath`, `tootegaPath`, `tootegaServer`, `tootegaEnabled`,
+  `engine`, `ffmpegPath` and `daemon.socketPath` now have machine scope, so a folder's `.vscode/settings.json`
+  cannot set them. A path must be a name found in PATH or an absolute path.
+- **Programs are started without a shell**, on Windows too (`.cmd` shims are resolved by cross-spawn).
+
 ### Fixed
 - **The model picker is in the order Claude Code gives.** Without a release date for each model (the Models API
   is not reachable when the login lives in the Keychain), the list was in the order Cockpit first saw the models,

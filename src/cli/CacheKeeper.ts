@@ -7,7 +7,8 @@
 // Critical rule (user's request): NEVER revive an already expired cache. When reopening
 // the context or VSCode, if the age is already past 1h the prefix is dead —
 // re-sending would only re-cache for nothing (and spend tokens). So we only renew what is still alive.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { launch } from './Launch';
 import { CACHE_LIFE_MS } from '../stats/StatsAggregator';
 import {
   loadAllStats,
@@ -131,7 +132,7 @@ export class CacheKeeper {
   /** Resumes the context via a headless one-shot and restarts the cache life on success. */
   private refresh(sessionId: string, cwd: string): void {
     this.inFlight.add(sessionId);
-    const useShell = process.platform === 'win32';
+    const isWin = process.platform === 'win32';
     const args = [
       '--resume', sessionId,
       '-p', PING_PROMPT,
@@ -140,12 +141,11 @@ export class CacheKeeper {
       // without hanging waiting for approval (which used to blow the timeout in plan mode).
     ];
     dlog('cache', `spawn keep-alive ${sessionId} cwd=${cwd}`);
-    let proc: ReturnType<typeof spawn>;
+    let proc: ReturnType<typeof launch>;
     try {
-      proc = spawn(shellSafe(this.deps.claudePath(), useShell), args, {
+      proc = launch(this.deps.claudePath(), args, {
         cwd,
         env: process.env,
-        shell: useShell,
         stdio: ['ignore', 'ignore', 'pipe'], // captures stderr for diagnostics
       });
       proc.stderr?.setEncoding('utf8');
@@ -157,7 +157,7 @@ export class CacheKeeper {
     }
     const killer = setTimeout(() => {
       try {
-        if (useShell && proc.pid != null) spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F']);
+        if (isWin && proc.pid != null) spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F']);
         else proc.kill('SIGKILL');
       } catch {
         /* already dead */
@@ -183,7 +183,3 @@ export class CacheKeeper {
 }
 
 /** On Windows with a shell, wraps the path in quotes when it has spaces. */
-function shellSafe(p: string, useShell: boolean): string {
-  if (useShell && /\s/.test(p) && !p.startsWith('"')) return `"${p}"`;
-  return p;
-}

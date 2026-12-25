@@ -25,6 +25,8 @@ interface Props {
   t: Translator;
   locale: string;
   cliMissing: boolean;
+  untrusted?: boolean;
+  onManageTrust?: () => void;
   cockpitVersion?: string;
   cliVersion?: string;
   daemon?: { enabled: boolean; connected: boolean; pid?: number; outdated?: number };
@@ -65,6 +67,8 @@ export function HubView({
   t,
   locale,
   cliMissing,
+  untrusted,
+  onManageTrust,
   cockpitVersion,
   cliVersion,
   daemon,
@@ -192,7 +196,7 @@ export function HubView({
                 </Tooltip>
               )}
             </>
-          ) : (
+          ) : untrusted ? null : (
             <Tooltip text={t('about.install.tip')}>
               <button type="button" className="hub-update install" onClick={onInstall}>
                 ⤓ {t('about.install')}
@@ -200,6 +204,14 @@ export function HubView({
             </Tooltip>
           )}
         </div>
+        {untrusted && (
+          <div className="hub-cli-stale" role="status">
+            <span>{t('trust.desc')}</span>
+            <button type="button" className="hub-update" onClick={onManageTrust}>
+              🛡 {t('trust.manage')}
+            </button>
+          </div>
+        )}
         {daemon?.enabled && daemon.connected && (daemon.outdated ?? 0) > 0 && (
           <div className="hub-cli-stale" role="status">
             <span>{t('daemon.cliUpdated', daemon.outdated ?? 0)}</span>
@@ -269,7 +281,9 @@ export function HubView({
       <div className="ctx-panel-body">
         {/* Painel de informações do contexto ativo */}
         <section className="ctx-panel-info">
-          {cliMissing ? (
+          {untrusted ? (
+            <div className="muted">{t('trust.title')}</div>
+          ) : cliMissing ? (
             <div className="muted">{t('status.cliMissing')}</div>
           ) : stats ? (
             <ContextInfo t={t} locale={locale} stats={stats} busy={busy} />

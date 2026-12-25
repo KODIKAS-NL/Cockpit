@@ -6,8 +6,11 @@ import { VsCodeHost } from './vscode/VsCodeHost';
 import { flushStats } from './stats/StatsStore';
 import { log, setDebugLogging } from './util/logger';
 import { registerVsCodeServices } from './vscode/VsCodeServices';
+import { setWorkspaceTrusted } from './cli/Launch';
 
 export function activate(context: vscode.ExtensionContext): void {
+  // Workspace Trust first: in Restricted Mode nothing below may start a process.
+  setWorkspaceTrusted(vscode.workspace.isTrusted);
   registerVsCodeServices();
   setDebugLogging(vscode.workspace.getConfiguration('cockpitDaemon').get<boolean>('debugLog', false));
   log('Cockpit for Claude Code activating…');
@@ -42,13 +45,23 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // On activation (onStartupFinished): if the CLI is missing, offer to install it.
   void provider.promptInstallIfMissing();
-  // Offer (once) to enable real account usage via the statusline — it enriches the
-  // always-visible %. The automatic channel (rate_limit_event in the stream) already works
-  // without it; the statusline complements it at low usage.
-  void commands.offerUsageTracking();
-  // Offer (once) the hook that fixes the accents of the PowerShell tool on
-  // Windows — see Utf8HookInstaller for the why.
-  void commands.offerUtf8Fix();
+  const offers = (): void => {
+    // Offer (once) to enable real account usage via the statusline — it enriches the
+    // always-visible %. The automatic channel (rate_limit_event in the stream) already works
+    // without it; the statusline complements it at low usage.
+    void commands.offerUsageTracking();
+    // Offer (once) the hook that fixes the accents of the PowerShell tool on
+    // Windows — see Utf8HookInstaller for the why.
+    void commands.offerUtf8Fix();
+  };
+  if (vscode.workspace.isTrusted) offers();
+  context.subscriptions.push(
+    vscode.workspace.onDidGrantWorkspaceTrust(() => {
+      setWorkspaceTrusted(true);
+      provider.onTrustGranted();
+      offers();
+    }),
+  );
 
   // The secondary side bar exists from VS Code 1.106; before that the chat view sits in the Activity Bar.
   {

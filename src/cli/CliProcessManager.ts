@@ -1,6 +1,7 @@
 // Gerencia o processo do Claude Code CLI em modo headless/streaming.
 // Spawns `claude` with bidirectional stream-json and emits parsed events.
-import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { launch, launchSync } from './Launch';
 import { EventEmitter } from 'node:events';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -99,14 +100,9 @@ export class CliProcessManager extends EventEmitter implements CliProcess {
   /** Checks whether the CLI exists and returns its version (or null). */
   static detect(claudePath: string): { ok: boolean; version?: string; error?: string } {
     try {
-      // On Windows `claude` is a .cmd; Node 22+ refuses to run it without a shell
-      // (EINVAL/ENOENT, CVE-2024-27980 protection). shell:true resolves it via PATHEXT.
-      const useShell = process.platform === 'win32';
-      const res = spawnSync(shellSafe(claudePath, useShell), ['--version'], {
-        encoding: 'utf8',
-        timeout: 8000,
-        shell: useShell,
-      });
+      // Through the launcher: no shell, a `.cmd` shim resolved by cross-spawn, and nothing
+      // started in an untrusted folder or from a path relative to the project.
+      const res = launchSync(claudePath, ['--version'], { encoding: 'utf8', timeout: 8000 });
       if (res.error) return { ok: false, error: res.error.message };
       if (res.status === 0) {
         return { ok: true, version: (res.stdout || res.stderr || '').trim() };
@@ -216,7 +212,7 @@ export class CliProcessManager extends EventEmitter implements CliProcess {
 
   /** Spawns the engine binary and wires the streams. Shared by both engines. */
   private spawnWith(args: string[]): void {
-    const useShell = process.platform === 'win32';
+    const isWin = process.platform === 'win32';
     // The exact command line, always — not behind the debug flag.
     //
     // `CLI exited (1)` on its own says nothing: it does not say which binary,
@@ -227,16 +223,24 @@ export class CliProcessManager extends EventEmitter implements CliProcess {
     log(`  cwd=${this.opts.cwd}`);
     this.lastStderr = [];
     const env = this.engineEnv();
-    const proc = spawn(shellSafe(this.opts.claudePath, useShell), args, {
-      cwd: this.opts.cwd,
-      env,
-      shell: useShell, // resolve 'claude.cmd' no Windows e evita EINVAL no Node 22+
-      // Outside Windows, gives `claude` its own process GROUP (detached) so the
-      // WHOLE TREE (claude + subagents) can be ended via kill(-pid) in stop().
-      // Without this, a SIGTERM to the leader alone left orphan grandchildren. On Windows
-      // shell:true makes `proc` the cmd.exe → there we use taskkill /T.
-      detached: !useShell,
-    }) as ChildProcessWithoutNullStreams;
+    let proc: ChildProcessWithoutNullStreams;
+    try {
+      proc = launch(this.opts.claudePath, args, {
+        cwd: this.opts.cwd,
+        env,
+        // Outside Windows, gives the engine its own process GROUP (detached) so the
+        // WHOLE TREE (engine + subagents) can be ended via kill(-pid) in stop().
+        // Without this, a SIGTERM to the leader alone left orphan grandchildren. On Windows
+        // a `.cmd` shim runs under cmd.exe → there we use taskkill /T.
+        detached: !isWin,
+      }) as ChildProcessWithoutNullStreams;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      log(`spawn refused: ${msg}`);
+      this.emit('stderr', msg);
+      this.emit('exit', 1);
+      return;
+    }
 
     proc.stdout.setEncoding('utf8');
     proc.stderr.setEncoding('utf8');
@@ -421,7 +425,7 @@ export class CliProcessManager extends EventEmitter implements CliProcess {
       /* noop */
     }
     try {
-      // Windows + shell:true -> `proc` is the cmd.exe; killing only it leaves the child
+      // Windows: `proc` may be the cmd.exe of a `.cmd` shim; killing only it leaves the child
       // `claude` (node) orphaned and still running. taskkill /T ends the whole tree.
       if (process.platform === 'win32' && proc.pid != null) {
         spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F']);
@@ -566,12 +570,6 @@ function describeEvent(ev: ClaudeEvent): string {
   if (req?.subtype) parts.push(`${req.subtype}${req.tool_name ? `:${req.tool_name}` : ''}`);
   if (e.is_error) parts.push('IS_ERROR');
   return parts.join(' ');
-}
-
-/** On Windows with a shell, wraps the path in quotes when it has spaces. */
-function shellSafe(p: string, useShell: boolean): string {
-  if (useShell && /\s/.test(p) && !p.startsWith('"')) return `"${p}"`;
-  return p;
 }
 
 /** Locais do installer nativo do Claude Code (~/.local/bin). */

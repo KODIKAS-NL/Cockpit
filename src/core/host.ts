@@ -122,4 +122,6 @@ export interface EditorHost {
   openSettings(): void;
   installDaemon(): void;
   restartDaemon(): void;
+  /** Opens the editor's Workspace Trust page (a no-op where there is none). */
+  manageTrust(): void;
 }

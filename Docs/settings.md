@@ -6,7 +6,7 @@ All under **Settings → Extensions → Cockpit for Claude Code** (prefix `cockp
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `claudePath` | string | `claude` | Path to the Claude Code CLI executable |
+| `claudePath` | string | `claude` | Path to the Claude Code CLI executable: a name found in PATH or an absolute path. User settings only (machine scope) |
 | `language` | enum | `auto` | UI: `auto` (follows VS Code) / `pt-BR` / `en` |
 | `dateLocale` | string | `""` | Locale for dates and times, for example `nl-NL` or `en-GB`. Empty: the region of the machine VS Code runs on (on a Mac, System Settings, Region), or, in a browser, the browser's own locale. Applies when a view is next opened |
 | `model` | enum | `default` | Default model for new sessions; reflected in the panel dropdown |
@@ -28,7 +28,7 @@ All under **Settings → Extensions → Cockpit for Claude Code** (prefix `cockp
 | `internalModel` | enum | `claude-haiku-4-5` | Model for the Cockpit's internal AI calls (dictation correction, slash-command research) — clean, isolated calls; Haiku is fastest/cheapest |
 | `voiceCorrect` | boolean | `false` | After stopping dictation, run a spelling/grammar pass with the internal model (clean one-shot). Opt-in |
 | `voiceLanguage` | string | `""` | Dictation language (speech-to-text); empty follows the UI language |
-| `ffmpegPath` | string | `""` | Path to ffmpeg used for voice capture; empty = `ffmpeg` from PATH |
+| `ffmpegPath` | string | `""` | Path to ffmpeg used for voice capture; empty = `ffmpeg` from PATH. User settings only (machine scope) |
 | `systemPrompt.quiet` | string | quiet directive | Injected at the start of the system prompt: no narration during execution, no closing report. Empty = injects nothing |
 | `systemPrompt.enabled` | boolean | `false` | Append your text to the CLI's system prompt on every start — see [Custom system prompt](features.md#custom-system-prompt) |
 | `systemPrompt.text` | string | shell directive | Multi-line text appended to the system prompt; supports placeholders resolved against this machine |
@@ -36,6 +36,15 @@ All under **Settings → Extensions → Cockpit for Claude Code** (prefix `cockp
 > The limit meters now read **real** account usage via the OAuth `/usage` API
 > (same source as the CLI's `/usage`), so no manual budgets are needed. The context
 > meter limit is auto-derived from the active model (1M for `[1m]` variants and the natively-1M
+
+### Untrusted folders
+
+In a folder VS Code has not trusted (Restricted Mode), Cockpit starts no process: no Claude, no checks, no
+daemon session. The settings that pick a program (`claudePath`, `tootegaPath`, `tootegaServer`,
+`tootegaEnabled`, `engine`, `ffmpegPath`, `daemon.socketPath`) are read from your user settings only, and
+the ones that change what the agent may do (`permissionMode`, `modePins`, `allowAgents`, `systemPrompt.*`,
+`model`, `effort`, `internalModel`, `otel.enabled`, `planFolder`) are ignored from an untrusted folder's
+settings.
 
 ## Commands and keyboard shortcuts
 

@@ -4,7 +4,8 @@
 //   win32  : -f dshow   -i audio=<device friendly name>
 //   darwin : -f avfoundation -i :default
 //   linux  : -f pulse   -i default   (fallback alsa)
-import { spawn, type ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { launch } from './Launch';
 import { log } from '../util/logger';
 
 const SAMPLE_RATE = 16000;
@@ -20,9 +21,15 @@ export interface AudioCaptureOpts {
 /** Enumerates dshow devices (Windows) and returns the first microphone (friendly name). */
 function listWindowsAudioDevice(ffmpeg: string): Promise<string | undefined> {
   return new Promise((resolve) => {
-    const p = spawn(ffmpeg, ['-hide_banner', '-list_devices', 'true', '-f', 'dshow', '-i', 'dummy']);
+    let p: ChildProcess;
+    try {
+      p = launch(ffmpeg, ['-hide_banner', '-list_devices', 'true', '-f', 'dshow', '-i', 'dummy']);
+    } catch {
+      resolve(undefined);
+      return;
+    }
     let err = '';
-    p.stderr.on('data', (d) => (err += d.toString()));
+    p.stderr?.on('data', (d) => (err += d.toString()));
     p.on('error', () => resolve(undefined));
     p.on('close', () => {
       // After the "DirectShow audio devices" header, the first "<name>" line is the mic.
@@ -97,7 +104,7 @@ export class AudioCapture {
     ];
     let proc: ChildProcess;
     try {
-      proc = spawn(ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+      proc = launch(ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
       onError(`ffmpeg-spawn: ${String(e)}`);
       return;

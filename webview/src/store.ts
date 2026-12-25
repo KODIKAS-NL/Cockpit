@@ -63,6 +63,8 @@ export interface UiState {
   /** Daemon mode status from the host (absent until the first report). */
   daemon?: { enabled: boolean; connected: boolean; pid?: number; outdated?: number };
   limits?: { live: boolean; fiveHour?: UsageBucket; sevenDay?: UsageBucket; weeklyScoped?: ScopedBucket[] };
+  /** Workspace Trust: false in Restricted Mode, where nothing is started until the folder is trusted. */
+  trusted: boolean;
   cli: {
     available: boolean;
     checked?: boolean; // the host already reported the status (false = still loading)
@@ -88,6 +90,7 @@ export interface UiState {
 
 export const initialState: UiState = {
   locale: 'en',
+  trusted: true,
   cli: { available: false },
   sessions: [],
   slashMeta: {},
@@ -211,6 +214,8 @@ export function reducer(state: UiState, action: Action): UiState {
       return { ...state, daemon: { enabled: msg.enabled, connected: msg.connected, pid: msg.pid, outdated: msg.outdated } };
     case 'accountLimits':
       return { ...state, limits: { live: msg.live, fiveHour: msg.fiveHour, sevenDay: msg.sevenDay, weeklyScoped: msg.weeklyScoped } };
+    case 'trust':
+      return { ...state, trusted: msg.trusted };
     case 'cliStatus':
       return {
         ...state,

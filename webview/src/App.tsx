@@ -507,8 +507,10 @@ export function App({ view, sessionId }: { view: 'chat' | 'hub' | 'sidebar'; ses
   // A tab that already shows messages is not waiting for anything: a brand-new session gets its
   // id (and so a `tabs` update) after its first turn, and its empty history message can arrive
   // before the panel is mounted and be dropped; the loader would then cover a live conversation.
+  const untrusted = !state.trusted;
   const cliLoading =
-    !state.cli.checked || (!!tab?.sessionId && !tab.historyLoaded && tab.items.length === 0);
+    !untrusted &&
+    (!state.cli.checked || (!!tab?.sessionId && !tab.historyLoaded && tab.items.length === 0));
 
   // What counts as the reader moving the view: touch, wheel, a pointer (scrollbar drag) or a
   // scrolling key. `userScrolling` looks at these.
@@ -614,6 +616,8 @@ export function App({ view, sessionId }: { view: 'chat' | 'hub' | 'sidebar'; ses
           t={t}
           locale={state.locale}
           cliMissing={cliMissing}
+          untrusted={untrusted}
+          onManageTrust={() => send({ kind: 'manageTrust' })}
           cockpitVersion={state.cli.cockpitVersion}
           cliVersion={state.cli.version}
           daemon={state.daemon}
@@ -736,7 +740,17 @@ export function App({ view, sessionId }: { view: 'chat' | 'hub' | 'sidebar'; ses
           onClose={() => setShowSearch(false)}
         />
       )}
-      {!cliLoading && (cliMissing || tab?.authRequired) && (
+      {untrusted ? (
+        <CliMissing
+          t={t}
+          mode="untrusted"
+          onInstall={() => undefined}
+          onLogin={() => undefined}
+          onRecheck={() => undefined}
+          onDocs={(href) => send({ kind: 'openLink', href })}
+          onTrust={() => send({ kind: 'manageTrust' })}
+        />
+      ) : !cliLoading && (cliMissing || tab?.authRequired) && (
         <CliMissing
           t={t}
           mode={cliMissing ? 'missing' : 'login'}

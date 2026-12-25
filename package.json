@@ -3,7 +3,7 @@
   "displayName": "Cockpit for Claude Code",
   "description": "%ext.description%",
   "icon": "media/icon.png",
-  "version": "1.0.375",
+  "version": "1.0.376",
   "publisher": "KODIKAS-NL",
   "license": "MIT",
   "author": {
@@ -48,7 +48,21 @@
   ],
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": true
+      "supported": "limited",
+      "description": "%capabilities.untrustedWorkspaces.description%",
+      "restrictedConfigurations": [
+        "cockpitDaemon.permissionMode",
+        "cockpitDaemon.modePins",
+        "cockpitDaemon.allowAgents",
+        "cockpitDaemon.systemPrompt.enabled",
+        "cockpitDaemon.systemPrompt.text",
+        "cockpitDaemon.systemPrompt.quiet",
+        "cockpitDaemon.model",
+        "cockpitDaemon.effort",
+        "cockpitDaemon.internalModel",
+        "cockpitDaemon.otel.enabled",
+        "cockpitDaemon.planFolder"
+      ]
     }
   },
   "contributes": {
@@ -298,7 +312,8 @@
         "cockpitDaemon.tootegaEnabled": {
           "type": "boolean",
           "default": false,
-          "description": "%cfg.tootegaEnabled%"
+          "description": "%cfg.tootegaEnabled%",
+          "scope": "machine"
         },
         "cockpitDaemon.engine": {
           "type": "string",
@@ -311,22 +326,26 @@
             "%cfg.engine.tootega%"
           ],
           "default": "claude",
-          "description": "%cfg.engine%"
+          "description": "%cfg.engine%",
+          "scope": "machine"
         },
         "cockpitDaemon.claudePath": {
           "type": "string",
           "default": "claude",
-          "description": "%cfg.claudePath%"
+          "description": "%cfg.claudePath%",
+          "scope": "machine"
         },
         "cockpitDaemon.tootegaPath": {
           "type": "string",
           "default": "agent.exe",
-          "description": "%cfg.tootegaPath%"
+          "description": "%cfg.tootegaPath%",
+          "scope": "machine"
         },
         "cockpitDaemon.tootegaServer": {
           "type": "string",
           "default": "127.0.0.1:8080",
-          "description": "%cfg.tootegaServer%"
+          "description": "%cfg.tootegaServer%",
+          "scope": "machine"
         },
         "cockpitDaemon.language": {
           "type": "string",
@@ -508,7 +527,8 @@
         "cockpitDaemon.ffmpegPath": {
           "type": "string",
           "default": "",
-          "description": "%cfg.ffmpegPath%"
+          "description": "%cfg.ffmpegPath%",
+          "scope": "machine"
         },
         "cockpitDaemon.internalModel": {
           "type": "string",
@@ -594,7 +614,8 @@
         "cockpitDaemon.daemon.socketPath": {
           "type": "string",
           "default": "",
-          "description": "%cfg.daemonSocketPath%"
+          "description": "%cfg.daemonSocketPath%",
+          "scope": "machine"
         },
         "cockpitDaemon.daemon.idleStopHours": {
           "type": "number",
@@ -653,6 +674,7 @@
   "devDependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
     "@resvg/resvg-js": "^2.6.2",
+    "@types/cross-spawn": "^6.0.6",
     "@types/node": "^20.11.0",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
@@ -665,6 +687,7 @@
   },
   "dependencies": {
     "@types/qrcode": "^1.5.6",
+    "cross-spawn": "^7.1.2",
     "dictionary-en": "^4.0.0",
     "dictionary-pt": "^4.0.0",
     "dictionary-pt-br": "^2.0.1",

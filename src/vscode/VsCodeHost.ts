@@ -259,6 +259,10 @@ export class VsCodeHost implements EditorHost {
   restartDaemon(): void {
     void vscode.commands.executeCommand('cockpitDaemon.daemon.restart');
   }
+
+  manageTrust(): void {
+    void vscode.commands.executeCommand('workbench.trust.manage');
+  }
 }
 
 /** The user picked an editor for Markdown files (`*.md`, `*.{md,…}`) in workbench.editorAssociations. */

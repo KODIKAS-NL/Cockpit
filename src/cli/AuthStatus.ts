@@ -1,7 +1,7 @@
 // Conta da assinatura via `claude auth status --json` (fonte oficial do CLI).
 // Equivalent to the ACCOUNT block of /usage: auth method, e-mail, org and plan.
 // Asynchronous so it doesn't block the extension host.
-import { spawn } from 'node:child_process';
+import { launch } from './Launch';
 import { readLoginExpiry } from './AiClient';
 import type { UsageAccount } from '../../shared/protocol';
 
@@ -40,12 +40,7 @@ export function fetchAuthStatus(claudePath: string, timeoutMs = 8000): Promise<A
     };
     const unknown = (error: string): AccountInfo => ({ loggedIn: false, unknown: true, error });
     try {
-      const useShell = process.platform === 'win32';
-      const exe =
-        useShell && /\s/.test(claudePath) && !claudePath.startsWith('"')
-          ? `"${claudePath}"`
-          : claudePath;
-      const p = spawn(exe, ['auth', 'status', '--json'], { shell: useShell, windowsHide: true });
+      const p = launch(claudePath, ['auth', 'status', '--json'], { windowsHide: true });
       const timer = setTimeout(() => {
         try {
           p.kill();

@@ -82,6 +82,7 @@ vi.mock('../src/stats/StatsStore', async (importOriginal) => ({
 }));
 
 import { Session, type SessionHooks } from '../src/session/Session';
+import { setWorkspaceTrusted } from '../src/cli/Launch';
 
 function makeSession(emit: SessionHooks['emit'] = () => {}): Session {
   const hooks: SessionHooks = {
@@ -592,5 +593,28 @@ describe('model switched elsewhere', () => {
     s.setModel('sonnet');
     answer('claude-sonnet-5-5', 'm2');
     expect(s.model()).toBe('sonnet');
+  });
+});
+
+describe('Session — Restricted Mode', () => {
+  beforeEach(() => {
+    spawns.length = 0;
+  });
+
+  it('starts no process in an untrusted folder and says why', () => {
+    const out: any[] = [];
+    const s = makeSession((m) => out.push(m));
+    setWorkspaceTrusted(false);
+    try {
+      s.ensureCli(); // a background start: silent
+      expect(out.filter((m) => m.topic === 'untrusted')).toHaveLength(0);
+      s.send('hello');
+      expect(spawns).toHaveLength(0);
+      expect(out.some((m) => m.kind === 'engineNotice' && m.topic === 'untrusted')).toBe(true);
+    } finally {
+      setWorkspaceTrusted(true);
+    }
+    s.send('hello again');
+    expect(spawns).toHaveLength(1);
   });
 });

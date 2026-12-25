@@ -112,4 +112,5 @@ export class FakeHost implements EditorHost {
   restartDaemon(): void {
     this.daemonRestarts++;
   }
+  manageTrust(): void {}
 }

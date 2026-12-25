@@ -661,3 +661,11 @@ describe('cockpit-daemon', () => {
     expect((await a.list()).length).toBe(0);
   });
 });
+
+describe('Daemon — what it agrees to run', () => {
+  it('refuses a relative claudePath, which would resolve inside the project', async () => {
+    const a = await peer('a');
+    await expect(a.open(project, { ...spec(), claudePath: './node_modules/.bin/claude' })).rejects.toThrow(/refusing/);
+    expect(cliLog()).toHaveLength(0);
+  });
+});

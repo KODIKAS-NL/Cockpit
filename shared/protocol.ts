@@ -487,6 +487,8 @@ type HostMsg =
   | { kind: 'accountLimits'; live: boolean; fiveHour?: UsageBucket; sevenDay?: UsageBucket; weeklyScoped?: ScopedBucket[] }
   | { kind: 'tabs'; tabs: TabInfo[]; activeTab: string; chatTab?: string }
   | { kind: 'config'; config: SessionConfig }
+  /** Workspace Trust: in an untrusted folder Cockpit starts no process until it is trusted. */
+  | { kind: 'trust'; trusted: boolean }
   | {
       kind: 'cliStatus';
       available: boolean;
@@ -750,6 +752,8 @@ export type WebviewToHost =
   | { kind: 'installCli' }
   | { kind: 'daemonInstall' }
   | { kind: 'daemonRestart' }
+  /** Open the editor's Workspace Trust page. */
+  | { kind: 'manageTrust' }
   | { kind: 'updateCli' }
   | { kind: 'recheckCli' }
   | { kind: 'loginCli' }

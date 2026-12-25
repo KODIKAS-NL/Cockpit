@@ -12,6 +12,7 @@
 import { EventEmitter } from 'node:events';
 import type { CliProcess } from './CliProcess';
 import { buildClaudeArgs, engineEnvOverrides, type CliOptions } from './CliProcessManager';
+import { assertLaunchable } from './Launch';
 import type { DaemonClient, SessionMessage } from '../daemon/DaemonClient';
 import { FILE_ARG_PREFIX, type SpawnSpec } from '../../shared/daemon';
 
@@ -180,6 +181,7 @@ export class RemoteCliProcess extends EventEmitter implements CliProcess {
 
   private async open(): Promise<void> {
     try {
+      assertLaunchable(this.opts.claudePath); // the daemon runs it with the project as its cwd
       await this.client.open(this.opts.cwd, this.opts.resumeSessionId, this.spawnSpec(), this.handler);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);

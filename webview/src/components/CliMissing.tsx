@@ -4,16 +4,33 @@ const DOCS_URL = 'https://docs.claude.com/en/docs/claude-code/overview';
 
 interface Props {
   t: Translator;
-  mode: 'missing' | 'login';
+  mode: 'missing' | 'login' | 'untrusted';
   error?: string;
   onInstall: () => void;
   onLogin: () => void;
   onRecheck: () => void;
   onDocs: (href: string) => void;
+  onTrust?: () => void;
 }
 
-// Prerequisite banner: CLI missing (install) or not authenticated (login).
-export function CliMissing({ t, mode, error, onInstall, onLogin, onRecheck, onDocs }: Props) {
+// Prerequisite banner: CLI missing (install), not authenticated (login) or the folder not trusted.
+export function CliMissing({ t, mode, error, onInstall, onLogin, onRecheck, onDocs, onTrust }: Props) {
+  if (mode === 'untrusted') {
+    return (
+      <div className="cli-missing">
+        <div className="cli-missing-head">
+          <span className="cli-missing-icon">🛡</span>
+          <span className="cli-missing-title">{t('trust.title')}</span>
+        </div>
+        <div className="cli-missing-desc">{t('trust.desc')}</div>
+        <div className="cli-missing-actions">
+          <button type="button" className="btn send" onClick={onTrust}>
+            {t('trust.manage')}
+          </button>
+        </div>
+      </div>
+    );
+  }
   const login = mode === 'login';
   return (
     <div className="cli-missing">

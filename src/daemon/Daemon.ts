@@ -6,6 +6,7 @@ import * as net from 'node:net';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DaemonSession, resumeIdOf, type PersistedSession, type SessionClient } from './DaemonSession';
+import { refusal } from '../cli/Launch';
 import { normalizeCwd } from './paths';
 import {
   DAEMON_PROTOCOL_VERSION,
@@ -183,6 +184,9 @@ export class Daemon {
         return;
       }
       case 'open': {
+        // A relative path would resolve against the project folder (the CLI's cwd).
+        const why = refusal(msg.spawn?.claudePath ?? '');
+        if (why) throw new Error(`refusing to run ${JSON.stringify(msg.spawn?.claudePath)}: ${why}`);
         const { session, started } = this.findOrCreate(msg.cwd, msg.cliSessionId, msg.spawn);
         conn.sessions.add(session.id);
         const snapshot = { ...session.attach(conn), started };

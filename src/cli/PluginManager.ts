@@ -1,7 +1,7 @@
 // Plugin management via the official CLI (`claude plugin …`). Lists (installed +
 // available in the marketplaces), installs, removes, enables/disables, updates;
 // and manages marketplaces (add/remove). It is all the CLI channel — we only surface it in the UI.
-import { spawn } from 'node:child_process';
+import { launch } from './Launch';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -21,10 +21,6 @@ export type PluginAction =
   | 'marketRemove';
 
 /** On Windows with a shell, wraps the path in quotes when it has spaces. */
-function shellSafe(p: string, useShell: boolean): string {
-  if (useShell && /\s/.test(p) && !p.startsWith('"')) return `"${p}"`;
-  return p;
-}
 
 /** Runs `claude <args>` and returns { code, out, err }. Tolerant to timeouts. */
 function run(
@@ -33,13 +29,11 @@ function run(
   timeoutMs = 90_000,
 ): Promise<{ code: number; out: string; err: string }> {
   return new Promise((resolve) => {
-    const useShell = process.platform === 'win32';
     let out = '';
     let err = '';
-    let p: ReturnType<typeof spawn>;
+    let p: ReturnType<typeof launch>;
     try {
-      p = spawn(shellSafe(claudePath, useShell), args, {
-        shell: useShell,
+      p = launch(claudePath, args, {
         windowsHide: true,
         env: process.env,
       });

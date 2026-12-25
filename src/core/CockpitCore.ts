@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { launch, workspaceTrusted } from '../cli/Launch';
 import { CliProcessManager } from '../cli/CliProcessManager';
 import { DaemonClient } from '../daemon/DaemonClient';
 import { defaultSocketPath, expandHome } from '../daemon/paths';
@@ -1289,6 +1290,7 @@ export abstract class CockpitCore {
    * there is no process/commands yet and the CLI exists (avoids a useless spawn/error).
    */
   protected primeCommands(tabId: string): void {
+    if (!workspaceTrusted()) return;
     const s = this.sessions.get(tabId);
     if (!s || s.cli || s.busy || s.slashCommands.length) return;
     if (!this.cliAvailable) return; // resolved in reportCliStatus (which runs earlier in init)
@@ -1941,15 +1943,20 @@ export abstract class CockpitCore {
     const args = ['-p', '--output-format', 'json'];
     if (model && model !== 'default') args.push('--model', model);
     if (effort && effort !== 'default') args.push('--effort', effort);
-    const useShell = process.platform === 'win32';
-    const exe = useShell && /\s/.test(this.claudePath()) ? `"${this.claudePath()}"` : this.claudePath();
 
     return Promise.resolve(this.host.withProgress<string | undefined>(
       this.docProgressTitle(model, effort),
       (progress) =>
         new Promise((resolve) => {
           let out = '';
-          const proc = spawn(exe, args, { cwd: this.workspaceCwd(), env: process.env, shell: useShell });
+          let proc: ReturnType<typeof launch>;
+          try {
+            proc = launch(this.claudePath(), args, { cwd: this.workspaceCwd(), env: process.env });
+          } catch (e) {
+            log(`generateDocAI spawn: ${String(e)}`);
+            resolve(undefined);
+            return;
+          }
           const killer = setTimeout(() => { try { proc.kill(); } catch { /* noop */ } }, 180_000);
           progress.onCancel(() => { try { proc.kill(); } catch { /* noop */ } });
           try {
@@ -2714,6 +2721,7 @@ export abstract class CockpitCore {
         }
         this.startWatchdog();
         this.post({ kind: 'ready', locale: resolveLocale() });
+        this.post({ kind: 'trust', trusted: workspaceTrusted() });
         this.sendConfig();
         this.reportCliStatus();
         void this.tryDiscoverModels();
@@ -2991,6 +2999,9 @@ export abstract class CockpitCore {
         break;
       case 'daemonRestart':
         this.host.restartDaemon();
+        break;
+      case 'manageTrust':
+        this.host.manageTrust();
         break;
       case 'updateCli':
         this.updateCli();
@@ -3278,6 +3289,8 @@ export abstract class CockpitCore {
   }
 
   protected reportCliStatus(): void {
+    // Restricted Mode: not even `--version` runs until the folder is trusted.
+    if (!workspaceTrusted()) return;
     const engine = currentEngine();
     const r = CliProcessManager.resolve(enginePath(engine), engine);
     if (r.ok) this.resolvedPaths.set(engine, r.path);
@@ -3381,8 +3394,21 @@ export abstract class CockpitCore {
     }
   }
 
+  /**
+   * The folder was trusted (Restricted Mode left): what was held back at startup runs now —
+   * the CLI and login probes, the install offer and the slash commands of the open tab.
+   */
+  onTrustGranted(): void {
+    this.post({ kind: 'trust', trusted: true });
+    this.reportCliStatus();
+    this.reportAuth();
+    void this.promptInstallIfMissing();
+    if (this.activeTab) this.primeCommands(this.activeTab);
+  }
+
   /** On activation: when the CLI is missing, it asks (with consent) and installs. */
   async promptInstallIfMissing(): Promise<void> {
+    if (!workspaceTrusted()) return;
     // `resolve`, not `detect`: a window started from the Dock has no ~/.local/bin on its PATH,
     // and the bare name then fails although the CLI is installed (resolve also probes there).
     const path = this.cfg().get<string>('claudePath', 'claude');
@@ -3507,6 +3533,7 @@ export abstract class CockpitCore {
 
   /** Fetches the login state and pushes it to the webview (shows Sign in OR Sign out). */
   reportAuth(): void {
+    if (!workspaceTrusted()) return;
     // The local engine has no account: it is always "logged in", and saying so
     // keeps the Sign in button out of the way.
     if (!engineCaps().account) {

@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { DiscoveredModel } from '../cli/ModelDiscovery';
 import { CliProcessManager, type CliOptions } from '../cli/CliProcessManager';
 import type { CliProcess } from '../cli/CliProcess';
+import { workspaceTrusted } from '../cli/Launch';
 import { RemoteCliProcess } from '../cli/RemoteCliProcess';
 import { foreignLive, liveSessionsSync } from '../cli/SessionRegistry';
 import type { DaemonClient } from '../daemon/DaemonClient';
@@ -456,6 +457,12 @@ export class Session {
   /** Starts (attaches) the CLI process. `user`: a message the user just sent asks for it. */
   ensureCli(user = false): void {
     if (this.cli) return;
+    if (!workspaceTrusted()) {
+      // Restricted Mode: Claude would load this folder's own settings and hooks. Said only when
+      // the user asked for it; a start in the background just does not happen.
+      if (user) this.emit({ kind: 'engineNotice', id: `untrusted:${Date.now()}`, text: '', topic: 'untrusted' });
+      return;
+    }
     const opts = this.cliOptions();
     const engine = opts.engine ?? 'claude';
     if (engine === 'claude' && this.blockedByForeign(user)) return;
